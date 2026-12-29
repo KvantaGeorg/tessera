@@ -1,0 +1,9 @@
+profile	dast_profile	description
+full	full	ZAP spider and full active scan plus every proof probe.
+demo	baseline+active	Passive ZAP baseline plus every proof probe for a short walkthrough.
+dast	full	ZAP spider and full active scan plus every proof probe.
+targeted:ssrf	ssrf	Run only the user-controlled URL SSRF probe.
+targeted:sqli	sqli	Run only the boolean and error SQL injection probe.
+targeted:cmdi	cmdi	Run only the OS command injection probe.
+targeted:xss	xss	Run only the reflected XSS probe.
+targeted:traversal	traversal	Run only the path traversal probe.

@@ -1,0 +1,3 @@
+# Old on purpose: these versions have known vulnerabilities for trivy to find.
+requests==2.19.0
+Flask==2.3.3

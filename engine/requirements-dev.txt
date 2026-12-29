@@ -1,0 +1,4 @@
+# Everything the engine needs, plus the test runner.
+-r requirements.txt
+pytest==8.3.4
+httpx==0.28.1

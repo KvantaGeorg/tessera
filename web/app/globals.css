@@ -1,0 +1,298 @@
+@import "tailwindcss";
+
+/* Tessera design tokens. Values are HSL triplets. */
+:root {
+  color-scheme: light;
+
+  /* Brand palette, shared by the landing page and the signed-in platform. */
+  --tg-pink: #ff3e8a;
+  --tg-blue: #2f6bff;
+  --tg-lime: #b6ff1a;
+  --tg-ink: #1b1b3a;
+  --tg-blush: #fff0f6;
+  --tg-muted: rgba(27, 27, 58, 0.62);
+  --tg-line: rgba(27, 27, 58, 0.1);
+
+  --background: 0 0% 100%;
+  --foreground: 240 36% 17%;
+
+  --subtle: 240 33% 98.5%;
+  --success-soft: 160 46% 94%;
+  --success-border: 161 30% 74%;
+  --success-text: 163 36% 30%;
+  --warning-soft: 43 96% 93%;
+  --warning-text: 32 81% 32%;
+  --danger-soft: 0 86% 96%;
+  --danger-text: 0 72% 42%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 240 36% 17%;
+
+  --primary: 336 100% 62%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 240 25% 96.5%;
+  --secondary-foreground: 240 36% 17%;
+
+  --muted: 240 25% 96.5%;
+  --muted-foreground: 240 9% 44%;
+
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 240 12% 91%;
+  --input: 240 12% 86%;
+  --ring: 223 100% 59%;
+
+  --radius: 1rem;
+
+  --shadow-card: 0 1px 2px rgba(27, 27, 58, 0.04), 0 10px 28px -14px rgba(27, 27, 58, 0.14);
+  --shadow-float: 0 14px 36px -10px rgba(27, 27, 58, 0.28);
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-subtle: hsl(var(--subtle));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-success-soft: hsl(var(--success-soft));
+  --color-success-border: hsl(var(--success-border));
+  --color-success-text: hsl(var(--success-text));
+  --color-warning-soft: hsl(var(--warning-soft));
+  --color-warning-text: hsl(var(--warning-text));
+  --color-danger-soft: hsl(var(--danger-soft));
+  --color-danger-text: hsl(var(--danger-text));
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+}
+
+@layer base {
+  /* Unless a utility says otherwise, every border uses the token colour. */
+  * {
+    border-color: hsl(var(--border));
+  }
+
+  /* In-page links glide, and stop clear of the sticky bar. */
+  html {
+    scroll-padding-top: 5rem;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100%;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Headings: tight and evenly broken; running text avoids orphaned words. */
+  :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  :is(p, li) {
+    text-wrap: pretty;
+  }
+}
+
+/* Numbers and file paths use the same typeface as the landing page; only real code blocks are monospaced. */
+@utility font-mono-data {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+@utility shadow-float {
+  box-shadow: var(--shadow-float);
+}
+
+@utility micro-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+}
+
+/* ---------- Platform shell: same white, ink and pink as the landing page ---------- */
+
+.dash-shell {
+  min-height: 100vh;
+  background: hsl(var(--subtle));
+  color: var(--tg-ink);
+}
+
+.dash-shell ::selection {
+  background: var(--tg-lime);
+  color: var(--tg-ink);
+}
+
+/* Side rail: solid white. Top bar: slightly see-through with the page blurred behind. */
+.dash-rail {
+  border-right: 1px solid var(--tg-line);
+  background: #fff;
+}
+
+.dash-topbar {
+  border-bottom: 1px solid var(--tg-line);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+}
+
+.dash-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--tg-muted);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+a.dash-link:hover {
+  background: rgba(27, 27, 58, 0.05);
+  color: var(--tg-ink);
+}
+
+.dash-link[aria-current="page"] {
+  background: var(--tg-blush);
+  color: var(--tg-ink);
+  font-weight: 600;
+}
+
+.dash-link[aria-current="page"] svg {
+  color: var(--tg-pink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* People who asked for less motion get (almost) instant changes everywhere. */
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Landing page. Layout classes are scoped to .tg; the palette lives on :root. ---------- */
+.tg {
+  min-height: 100vh;
+  overflow-x: clip;
+  background: #fff;
+  color: var(--tg-ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  scroll-behavior: smooth;
+}
+.tg ::selection { background: var(--tg-lime); color: var(--tg-ink); }
+.tg :focus-visible { outline: 2px solid var(--tg-blue); outline-offset: 3px; border-radius: 6px; }
+.tg-wrap { margin-inline: auto; width: 100%; max-width: 1168px; padding-inline: 24px; }
+.tg-section { padding-block: 88px; scroll-margin-top: 72px; }
+@media (min-width: 768px) { .tg-section { padding-block: 160px; } }
+.tg-nav { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--tg-line); }
+.tg-h1 { font-size: clamp(42px, 6.4vw, 80px); font-weight: 600; line-height: 1.04; letter-spacing: -0.035em; }
+.tg-h2 { font-size: clamp(32px, 4.6vw, 58px); font-weight: 600; line-height: 1.08; letter-spacing: -0.03em; }
+.tg-h3 { font-size: 21px; font-weight: 600; letter-spacing: -0.015em; }
+.tg-lead { font-size: clamp(18px, 1.5vw, 20px); line-height: 1.5; color: var(--tg-muted); }
+.tg-body { font-size: 17px; line-height: 1.55; color: var(--tg-muted); }
+.tg-muted { color: var(--tg-muted); }
+/* One unbroken block: a highlight that wraps would cover the line above it. */
+.tg-mark { display: inline-block; white-space: nowrap; background: var(--tg-lime); border-radius: 0.18em; padding: 0 0.14em; line-height: 1.08; }
+.tg-link { font-size: 15px; font-weight: 500; color: var(--tg-ink); opacity: 0.72; transition: opacity 0.15s; }
+.tg-link:hover { opacity: 1; }
+.tg-btn { display: inline-flex; align-items: center; justify-content: center; height: 52px; padding: 0 26px; border-radius: 999px; font-size: 16px; font-weight: 500; transition: transform 0.15s, background 0.15s; }
+.tg-btn:hover { transform: translateY(-1px); }
+.tg-btn-sm { height: 40px; padding: 0 18px; font-size: 14px; }
+.tg-btn-pink { background: var(--tg-pink); color: #fff; }
+.tg-btn-pink:hover { background: #f02c7a; }
+.tg-btn-line { border: 1px solid rgba(27, 27, 58, 0.2); color: var(--tg-ink); }
+.tg-btn-line:hover { border-color: var(--tg-ink); }
+.tg-card { border: 1px solid var(--tg-line); border-radius: 24px; background: #fff; }
+.tg-tag { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--tg-ink); }
+.tg-dt { font-size: 13px; font-weight: 500; color: var(--tg-muted); margin-bottom: 6px; }
+.tg-code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 14px; background: var(--tg-blush); border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere; }
+.tg-mascot { image-rendering: pixelated; height: auto; }
+.tg-plus { position: relative; width: 14px; height: 14px; flex-shrink: 0; }
+.tg-plus::before, .tg-plus::after { content: ""; position: absolute; inset: 6px 0; background: var(--tg-ink); transition: transform 0.2s; }
+.tg-plus::after { transform: rotate(90deg); }
+.tg-faq[open] .tg-plus::after { transform: rotate(0deg); }
+.tg-faq summary::-webkit-details-marker { display: none; }
+.tg-steps {
+  background: var(--tg-blush);
+  clip-path: polygon(24px 0, calc(100% - 24px) 0, calc(100% - 24px) 8px, calc(100% - 16px) 8px, calc(100% - 16px) 16px, calc(100% - 8px) 16px, calc(100% - 8px) 24px, 100% 24px,
+    100% calc(100% - 24px), calc(100% - 8px) calc(100% - 24px), calc(100% - 8px) calc(100% - 16px), calc(100% - 16px) calc(100% - 16px), calc(100% - 16px) calc(100% - 8px), calc(100% - 24px) calc(100% - 8px), calc(100% - 24px) 100%,
+    24px 100%, 24px calc(100% - 8px), 16px calc(100% - 8px), 16px calc(100% - 16px), 8px calc(100% - 16px), 8px calc(100% - 24px), 0 calc(100% - 24px),
+    0 24px, 8px 24px, 8px 16px, 16px 16px, 16px 8px, 24px 8px);
+}
+@keyframes tg-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.tg-bob { animation: tg-bob 4s steps(4) infinite; }
+@media (prefers-reduced-motion: reduce) { .tg-bob { animation: none; } .tg { scroll-behavior: auto; } }
+
+/* Interactive mascot and its speech bubble. */
+.tg-mascot-wrap { display: flex; align-items: center; gap: 22px; }
+.tg-mascot-wrap.tg-mascot-top { flex-direction: column-reverse; gap: 18px; }
+.tg-mascot-btn { flex-shrink: 0; display: block; max-width: 100%; padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
+.tg-mascot-btn svg { display: block; width: 100%; height: auto; transition: transform 0.15s steps(2); }
+.tg-mascot-btn:hover svg { transform: translateY(-4px); }
+.tg-mascot-btn:focus-visible { outline: 2px solid var(--tg-blue); outline-offset: 4px; border-radius: 12px; }
+.tg-bubble {
+  position: relative; min-width: 0; max-width: 30em; padding: 14px 18px;
+  border: 2px solid var(--tg-ink); border-radius: 18px; background: #fff; color: var(--tg-ink);
+  font-size: 17px; font-weight: 500; line-height: 1.4; letter-spacing: -0.01em;
+  animation: tg-pop 0.22s steps(3) both;
+}
+.tg-bubble::before {
+  content: ""; position: absolute; left: -9px; top: 50%; width: 14px; height: 14px; margin-top: -7px;
+  background: #fff; border-left: 2px solid var(--tg-ink); border-bottom: 2px solid var(--tg-ink); transform: rotate(45deg);
+}
+.tg-mascot-top .tg-bubble::before { left: 50%; top: auto; bottom: -9px; margin: 0 0 0 -7px; transform: rotate(-45deg); }
+@media (max-width: 640px) {
+  .tg-mascot-wrap { flex-direction: column-reverse; align-items: flex-start; gap: 18px; }
+  .tg-bubble::before { left: 32px; top: auto; bottom: -9px; margin: 0; transform: rotate(-45deg); }
+}
+@keyframes tg-pop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes tg-boing { 0% { transform: scale(1, 1); } 30% { transform: scale(1.08, 0.88) translateY(4px); } 60% { transform: scale(0.95, 1.06) translateY(-6px); } 100% { transform: scale(1, 1); } }
+.tg-boing { animation: tg-boing 0.45s steps(6); transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: reduce) { .tg-bubble, .tg-boing { animation: none; } .tg-mascot-btn svg { transition: none; } }
+
+/* Checks list: one coloured tile per check. */
+.check-row { display: flex; align-items: center; gap: 20px; padding: 20px 24px; border: 1px solid var(--tg-line); border-radius: 24px; background: #fff; transition: transform 0.15s, border-color 0.15s; }
+.check-row:hover { transform: translateY(-2px); border-color: rgba(27, 27, 58, 0.28); }
+.check-tile { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 20px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.check-tile-fix { background: var(--tg-pink); color: #fff; }
+.check-tile-clean { background: var(--tg-lime); color: var(--tg-ink); }
+.check-tile-busy { background: var(--tg-blue); color: #fff; }
+.check-tile-idle { background: rgba(27, 27, 58, 0.07); color: var(--tg-ink); }
+
+/* Expandable rows: no browser focus box; keyboard focus shows as the hover tint instead. */
+summary { outline: none; }
+summary:focus-visible { background: var(--tg-blush); }

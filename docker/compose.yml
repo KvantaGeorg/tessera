@@ -1,0 +1,180 @@
+# Server mode. Start it with bin/server.sh, which passes the root .env file.
+# Local mode (bin/local.sh) uses none of this.
+name: tessera
+
+# ---- settings shared by the three Python services --------------------------------
+
+x-storage: &storage
+  DATABASE_URL: ${DATABASE_URL:-postgresql://tessera:tessera@postgres:5432/tessera}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  TESSERA_QUEUE_ENABLED: "true"
+  TESSERA_SCAN_WORKSPACE: ${TESSERA_SCAN_WORKSPACE:-/tmp/tessera-scans}
+
+x-review: &review
+  TESSERA_DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:3001}
+  TESSERA_AUTO_ANALYSIS: ${TESSERA_AUTO_ANALYSIS:-true}
+  TESSERA_AGENT_SCAN_PLANNING: ${TESSERA_AGENT_SCAN_PLANNING:-true}
+  # The model that reads findings. The default is Ollama on the Docker host.
+  AGENT_PROVIDER: ${AGENT_PROVIDER:-ollama}
+  AGENT_MODEL: ${AGENT_MODEL:-qwen2.5-coder:14b}
+  AGENT_ALLOWED_MODELS: ${AGENT_ALLOWED_MODELS:-ollama:qwen2.5-coder:14b,ollama:qwen2.5-coder:32b,ollama:llama3.3:70b,ollama:mistral-small:24b,ollama:gemma3:12b}
+  AGENT_BASE_URL: ${AGENT_BASE_URL:-http://host.docker.internal:11434/v1}
+  AGENT_API_KEY: ${AGENT_API_KEY:-}
+  AGENT_TIMEOUT_SECONDS: ${AGENT_TIMEOUT_SECONDS:-90}
+  # Optional agent gateway; unused while AGENT_GATEWAY_API_KEY is empty.
+  AGENT_GATEWAY_API_URL: ${AGENT_GATEWAY_API_URL:-http://host.docker.internal:8642/v1}
+  AGENT_GATEWAY_API_KEY: ${AGENT_GATEWAY_API_KEY:-}
+  AGENT_GATEWAY_TIMEOUT_SECONDS: ${AGENT_GATEWAY_TIMEOUT_SECONDS:-420}
+  AGENT_GATEWAY_DASHBOARD_URL: ${AGENT_GATEWAY_DASHBOARD_URL:-}
+  AGENT_GATEWAY_SESSION_PREFIX: ${AGENT_GATEWAY_SESSION_PREFIX:-tessera:repo}
+
+x-github-app: &github-app
+  GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+  GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-}
+
+x-needs-storage: &needs-storage
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+x-host-access: &host-access
+  - "host.docker.internal:host-gateway"
+
+services:
+  # ---- storage ---------------------------------------------------------------------
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tessera}
+      POSTGRES_USER: ${POSTGRES_USER:-tessera}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tessera}
+    ports:
+      - "5432:5432"
+    volumes:
+      - tessera_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tessera} -d ${POSTGRES_DB:-tessera}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---- API ---------------------------------------------------------------------------
+
+  engine:
+    build:
+      context: ../engine
+    restart: unless-stopped
+    environment:
+      <<: [*storage, *review, *github-app]
+      TESSERA_ENV: ${TESSERA_ENV:-development}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001}
+      TESSERA_TRACKED_REPOSITORIES: ${TESSERA_TRACKED_REPOSITORIES:-}
+      TESSERA_SETTINGS_TOKEN: ${TESSERA_SETTINGS_TOKEN:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+    ports:
+      - "8000:8000"
+    extra_hosts: *host-access
+    depends_on: *needs-storage
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # ---- runners: take jobs from the queue ------------------------------------------------
+
+  # Clones the repository and runs the code scanners.
+  scanner:
+    build:
+      context: ..
+      dockerfile: runners/code/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: [*storage, *review, *github-app]
+      PYTHONPATH: /app
+      TESSERA_WORKER_CONCURRENCY: ${TESSERA_WORKER_CONCURRENCY:-4}
+    volumes:
+      - ../sample-app:/workspace/sample-app:ro
+      - /tmp/tessera-scans:/tmp/tessera-scans
+    extra_hosts: *host-access
+    depends_on: *needs-storage
+
+  # Starts the checked app in a sandbox and attacks it. It holds the Docker
+  # socket, which is root on the host: see docs/controls.md.
+  dast:
+    build:
+      context: ..
+      dockerfile: runners/live/Dockerfile
+    restart: unless-stopped
+    group_add:
+      - "${DOCKER_GID:-988}"
+    environment:
+      <<: [*storage, *review, *github-app]
+      PYTHONPATH: /app
+      TESSERA_DAST_QUEUE_KEY: ${TESSERA_DAST_QUEUE_KEY:-tessera:dast_jobs}
+      TESSERA_DOCKER_NETWORK: ${TESSERA_DOCKER_NETWORK:-tessera_default}
+      TESSERA_RUNTIME_MODE: ${TESSERA_RUNTIME_MODE:-auto}
+      TESSERA_RUNTIME_HEALTH_TIMEOUT_SECONDS: ${TESSERA_RUNTIME_HEALTH_TIMEOUT_SECONDS:-45}
+      TESSERA_DAST_TIMEOUT_SECONDS: ${TESSERA_DAST_TIMEOUT_SECONDS:-300}
+      TESSERA_ZAP_IMAGE: ${TESSERA_ZAP_IMAGE:-zaproxy/zap-stable}
+      TESSERA_ZAP_SPIDER_MINUTES: ${TESSERA_ZAP_SPIDER_MINUTES:-2}
+      TESSERA_ZAP_ACTIVE_MINUTES: ${TESSERA_ZAP_ACTIVE_MINUTES:-5}
+      TESSERA_ZAP_FULL_TIMEOUT_SECONDS: ${TESSERA_ZAP_FULL_TIMEOUT_SECONDS:-600}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/tessera-scans:/tmp/tessera-scans
+      - ../sample-app:/workspace/sample-app:ro
+    extra_hosts: *host-access
+    depends_on: *needs-storage
+
+  # ---- web -----------------------------------------------------------------------------
+
+  dashboard:
+    build:
+      context: ../web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      TESSERA_ENGINE_URL: http://engine:8000
+      TESSERA_SETTINGS_TOKEN: ${TESSERA_SETTINGS_TOKEN:-}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:3001}
+    ports:
+      - "3001:3000"
+    depends_on:
+      engine:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  tessera_postgres_data:

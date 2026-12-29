@@ -1,0 +1,21 @@
+{
+  "path": "sample-app",
+  "mode": "dockerfile",
+  "auth": {
+    "login": {
+      "method": "POST",
+      "path": "/login",
+      "format": "form"
+    },
+    "users": [
+      {
+        "username": "alice",
+        "password": "alice-sandbox"
+      },
+      {
+        "username": "bob",
+        "password": "bob-sandbox"
+      }
+    ]
+  }
+}

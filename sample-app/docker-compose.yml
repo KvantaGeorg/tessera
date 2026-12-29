@@ -1,0 +1,8 @@
+# Runs the sample app alone, for a look by hand. Keep it off public networks.
+services:
+  vulnerable-app:
+    build: .
+    environment:
+      FLASK_ENV: development
+    ports:
+      - "5000:5000"

@@ -1,0 +1,194 @@
+# Taint rules maintained by Tessera.
+#
+# Each rule follows data from an HTTP request (the source) to a call where it
+# can do harm (the sink). Rules are grouped by vulnerability class, with the
+# Python variant (Flask, Django, FastAPI) ahead of the JavaScript/TypeScript
+# one (Express). Passing `--dataflow-traces` to semgrep adds the path from
+# source to sink to every result.
+rules:
+  # ===== SQL injection =====
+  - id: tessera.python.sql-injection
+    languages: [python]
+    mode: taint
+    severity: ERROR
+    message: A SQL statement is built from request data instead of using bound parameters.
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+      tessera_class: sqli
+      remediation: Keep the SQL text constant and hand the value over as a bound parameter, for example cursor.execute("... WHERE id = ?", (value,)).
+    pattern-sources: &python-request-data
+      # Flask
+      - pattern: request.args[...]
+      - pattern: request.args.get(...)
+      - pattern: request.form[...]
+      - pattern: request.form.get(...)
+      - pattern: request.values.get(...)
+      - pattern: request.headers.get(...)
+      - pattern: request.cookies.get(...)
+      - pattern: request.json
+      - pattern: request.get_json(...)
+      # Django
+      - pattern: request.GET.get(...)
+      - pattern: request.POST.get(...)
+      # FastAPI / Starlette
+      - pattern: request.query_params.get(...)
+    pattern-sanitizers:
+      # A value converted to a number cannot carry SQL.
+      - pattern: float(...)
+      - pattern: int(...)
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $SQL
+          - pattern-either:
+              - pattern: text($SQL)
+              - pattern: $CONN.raw($SQL, ...)
+              - pattern: $CONN.execute($SQL, ...)
+              - pattern: $CONN.executemany($SQL, ...)
+              - pattern: $CONN.executescript($SQL)
+
+  - id: tessera.js.sql-injection
+    languages: [javascript, typescript]
+    mode: taint
+    severity: ERROR
+    message: A SQL statement is built from request data instead of using bound parameters.
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+      tessera_class: sqli
+      remediation: Keep the SQL text constant and pass values separately, for example db.query("... WHERE id = $1", [value]).
+    pattern-sources: &express-request-data
+      - pattern: $REQUEST.params
+      - pattern: $REQUEST.query
+      - pattern: $REQUEST.body
+      - pattern: $REQUEST.cookies
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $SQL
+          - pattern-either:
+              - pattern: $CONN.raw($SQL, ...)
+              - pattern: $CONN.query($SQL, ...)
+              - pattern: $CONN.execute($SQL, ...)
+
+  # ===== OS command injection =====
+  - id: tessera.python.command-injection
+    languages: [python]
+    mode: taint
+    severity: ERROR
+    message: Request data becomes part of a command line run by the shell.
+    metadata:
+      cwe: "CWE-78: OS Command Injection"
+      owasp: "A03:2021 - Injection"
+      tessera_class: cmdi
+      remediation: Run the program with an argument list and without shell=True, and accept only values from a strict allowlist.
+    pattern-sources: *python-request-data
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $COMMAND
+          - pattern-either:
+              - pattern: os.system($COMMAND)
+              - pattern: os.popen($COMMAND, ...)
+              - pattern: subprocess.$CALL($COMMAND, ..., shell=True, ...)
+
+  - id: tessera.js.command-injection
+    languages: [javascript, typescript]
+    mode: taint
+    severity: ERROR
+    message: Request data becomes part of a command line run by the shell.
+    metadata:
+      cwe: "CWE-78: OS Command Injection"
+      owasp: "A03:2021 - Injection"
+      tessera_class: cmdi
+      remediation: Call execFile or spawn with an array of arguments, and accept only values from an allowlist.
+    pattern-sources: *express-request-data
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $COMMAND
+          - pattern-either:
+              - pattern: exec($COMMAND, ...)
+              - pattern: $PROC.exec($COMMAND, ...)
+              - pattern: execSync($COMMAND, ...)
+              - pattern: $PROC.execSync($COMMAND, ...)
+
+  # ===== Server-side request forgery =====
+  - id: tessera.python.ssrf
+    languages: [python]
+    mode: taint
+    severity: ERROR
+    message: The server sends an HTTP request to an address taken from request data.
+    metadata:
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp: "A10:2021 - Server-Side Request Forgery"
+      tessera_class: ssrf
+      remediation: Allow only known hosts, and after resolving DNS refuse private, loopback and link-local addresses.
+    pattern-sources: *python-request-data
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $ADDRESS
+          - pattern-either:
+              - pattern: urlopen($ADDRESS, ...)
+              - pattern: urllib.request.urlopen($ADDRESS, ...)
+              - pattern: httpx.$VERB($ADDRESS, ...)
+              - pattern: requests.$VERB($ADDRESS, ...)
+
+  - id: tessera.js.ssrf
+    languages: [javascript, typescript]
+    mode: taint
+    severity: ERROR
+    message: The server sends an HTTP request to an address taken from request data.
+    metadata:
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp: "A10:2021 - Server-Side Request Forgery"
+      tessera_class: ssrf
+      remediation: Allow only known hosts and refuse private network addresses.
+    pattern-sources: *express-request-data
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $ADDRESS
+          - pattern-either:
+              - pattern: got($ADDRESS, ...)
+              - pattern: fetch($ADDRESS, ...)
+              - pattern: axios($ADDRESS, ...)
+              - pattern: axios.$VERB($ADDRESS, ...)
+
+  # ===== Cross-site scripting =====
+  - id: tessera.python.reflected-xss
+    languages: [python]
+    mode: taint
+    severity: WARNING
+    message: Request data is placed in an HTML response without being escaped.
+    metadata:
+      cwe: "CWE-79: Cross-site Scripting (XSS)"
+      owasp: "A03:2021 - Injection"
+      tessera_class: xss
+      remediation: Output the value through a template with auto-escaping on, and do not wrap it in Markup() or the |safe filter.
+    pattern-sources: *python-request-data
+    pattern-sanitizers:
+      - pattern: html.escape(...)
+      - pattern: escape(...)
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $HTML
+          - pattern-either:
+              - pattern: Markup($HTML)
+              - pattern: render_template_string(..., $NAME=$HTML, ...)
+
+  # ===== Path traversal =====
+  - id: tessera.python.path-traversal
+    languages: [python]
+    mode: taint
+    severity: ERROR
+    message: Request data decides which file the server opens or sends.
+    metadata:
+      cwe: "CWE-22: Path Traversal"
+      owasp: "A01:2021 - Broken Access Control"
+      tessera_class: traversal
+      remediation: Resolve the final path and confirm it is still inside the permitted base directory; refuse absolute paths and any '..' segment.
+    pattern-sources: *python-request-data
+    pattern-sinks:
+      - patterns:
+          - focus-metavariable: $FILE
+          - pattern-either:
+              - pattern: open($FILE, ...)
+              - pattern: send_file($FILE, ...)
+              - pattern: send_from_directory($FOLDER, $FILE, ...)

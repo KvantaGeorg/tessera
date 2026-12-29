@@ -1,0 +1,23 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+.next/
+coverage/
+dist/
+build/
+.DS_Store
+*.log
+*.tsbuildinfo
+
+# Local data: database, scan artifacts, scanner config
+.local/
+
+# Written by Next.js on every start
+web/next-env.d.ts
